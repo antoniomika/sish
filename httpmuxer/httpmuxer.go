@@ -438,6 +438,7 @@ func Start(state *utils.State) {
 		certmagic.Default.Storage = &certmagic.FileStorage{
 			Path: filepath.Join(viper.GetString("https-certificate-directory"), "certmagic"),
 		}
+		certmagic.Default.KeySource = certmagic.StandardKeyGenerator{KeyType: certmagic.P384}
 		certmagic.Default.Logger = utils.ZapLogger()
 		certmagic.DefaultACME.Logger = certmagic.Default.Logger
 

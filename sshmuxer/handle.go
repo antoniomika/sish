@@ -39,6 +39,22 @@ func handleRequest(newRequest *ssh.Request, sshConn *utils.SSHConnection, state 
 				"err", err,
 			)
 		}
+	case utils.HostKeysProveRequest:
+		reply, err := sshConn.HostKeys.Prove(sshConn.SSHConn, newRequest.Payload)
+		if err != nil {
+			slog.Debug(
+				"refusing to prove host keys",
+				"err", err,
+			)
+		}
+
+		err = newRequest.Reply(err == nil, reply)
+		if err != nil {
+			slog.Error(
+				"error replying to socket request",
+				"err", err,
+			)
+		}
 	default:
 		err := newRequest.Reply(false, nil)
 		if err != nil {

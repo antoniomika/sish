@@ -266,7 +266,7 @@ func Start() {
 // handshake and wires up the per-connection goroutines (cleanup on close,
 // request/channel handling, unbound/deadline cleanup and keepalives). It is
 // split out of Start so the connection lifecycle can be exercised by tests.
-func handleConn(conn net.Conn, state *utils.State, sshConfig *ssh.ServerConfig) {
+func handleConn(conn net.Conn, state *utils.State, sshConfig *utils.SSHConfig) {
 	clientRemote, _, err := net.SplitHostPort(conn.RemoteAddr().String())
 
 	if err != nil || state.IPFilter.Blocked(clientRemote) {
@@ -317,7 +317,7 @@ func handleConn(conn net.Conn, state *utils.State, sshConfig *ssh.ServerConfig) 
 		"remoteAddr", conn.RemoteAddr().String(),
 	)
 
-	sshConn, chans, reqs, err := ssh.NewServerConn(conn, sshConfig)
+	sshConn, chans, reqs, err := ssh.NewServerConn(conn, sshConfig.ServerConfig)
 	clientLoggedInMutex.Lock()
 	clientLoggedIn = true
 	clientLoggedInMutex.Unlock()
@@ -332,6 +332,17 @@ func handleConn(conn net.Conn, state *utils.State, sshConfig *ssh.ServerConfig) 
 		return
 	}
 
+	algorithms := utils.NegotiatedAlgorithms(sshConn)
+
+	slog.Info(
+		"completed ssh handshake",
+		"remoteAddr", sshConn.RemoteAddr().String(),
+		"user", sshConn.User(),
+		"kex", algorithms.KeyExchange,
+		"hostKey", algorithms.HostKey,
+		"clientVersion", string(sshConn.ClientVersion()),
+	)
+
 	pubKeyFingerprint := ""
 
 	if sshConn.Permissions != nil {
@@ -342,6 +353,7 @@ func handleConn(conn net.Conn, state *utils.State, sshConfig *ssh.ServerConfig) 
 
 	holderConn := &utils.SSHConnection{
 		SSHConn:                sshConn,
+		HostKeys:               sshConfig.HostKeys,
 		Listeners:              syncmap.New[string, net.Listener](),
 		Closed:                 &sync.Once{},
 		Close:                  make(chan bool),
@@ -374,6 +386,13 @@ func handleConn(conn net.Conn, state *utils.State, sshConfig *ssh.ServerConfig) 
 
 	go handleRequests(reqs, holderConn, state)
 	go handleChannels(chans, holderConn, state)
+
+	if err := holderConn.HostKeys.Announce(sshConn); err != nil {
+		slog.Debug(
+			"error announcing host keys",
+			"err", err,
+		)
+	}
 
 	go func() {
 		select {

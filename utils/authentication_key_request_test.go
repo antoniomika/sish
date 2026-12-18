@@ -100,7 +100,7 @@ func HandleSSHConn(t *testing.T, sshListener net.Listener, successAuth *chan boo
 
 	// GetSSHConfig is the method we are testing to validate that it
 	// can use an http request to validate client public key auth
-	connection, _, _, err := ssh.NewServerConn(conn, GetSSHConfig())
+	connection, _, _, err := ssh.NewServerConn(conn, GetSSHConfig().ServerConfig)
 
 	if err != nil {
 		*successAuth <- false

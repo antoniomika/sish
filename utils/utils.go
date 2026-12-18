@@ -11,7 +11,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
 	"io"
 	"io/fs"
@@ -25,6 +24,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -339,7 +339,7 @@ func loadCerts(certManager *certmagic.Config) {
 	}
 }
 
-func loadPrivateKeys(config *ssh.ServerConfig) {
+func loadPrivateKeys(config *SSHConfig) {
 	count := 0
 
 	parseKey := func(data []byte, directory fs.DirEntry) {
@@ -415,6 +415,8 @@ func loadPrivateKeys(config *ssh.ServerConfig) {
 	if count == 0 {
 		config.AddHostKey(loadPrivateKey(viper.GetString("private-key-passphrase")))
 	}
+
+	addCompositeHostKey(config)
 }
 
 // WatchCerts watches https certs for changes and will load them.
@@ -601,8 +603,15 @@ func loadKeys() {
 
 // GetSSHConfig Returns an SSH config for the ssh muxer.
 // It handles auth and storing user connection information.
-func GetSSHConfig() *ssh.ServerConfig {
-	sshConfig := &ssh.ServerConfig{
+func GetSSHConfig() *SSHConfig {
+	algorithms := ssh.Config{}
+	algorithms.SetDefaults()
+	algorithms.KeyExchanges = slices.DeleteFunc(algorithms.KeyExchanges, func(kex string) bool {
+		return kex == ssh.InsecureKeyExchangeDH14SHA1
+	})
+
+	sshConfig := &SSHConfig{ServerConfig: &ssh.ServerConfig{
+		Config:        algorithms,
 		ServerVersion: "SSH-2.0-sish",
 		NoClientAuth:  !viper.GetBool("authentication"),
 		PasswordCallback: func(c ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
@@ -688,7 +697,7 @@ func GetSSHConfig() *ssh.ServerConfig {
 
 			return nil, fmt.Errorf("public key doesn't match")
 		},
-	}
+	}}
 
 	if viper.GetString("authentication-password") == "" && viper.GetString("authentication-password-request-url") == "" {
 		sshConfig.PasswordCallback = nil
@@ -844,29 +853,12 @@ func generatePrivateKey(passphrase string) []byte {
 
 	slog.Info("generated ED25519 keypair")
 
-	// In an effort to guarantee that keys can still be loaded by OpenSSH
-	// we adopt branching logic here for passphrase encrypted keys.
-	// I wrote a module that handled both, but ultimately decided this
-	// is likely cleaner and less specialized.
-	var pemData []byte
-	if passphrase != "" {
-		pemBlock, err := ssh.MarshalPrivateKeyWithPassphrase(pk, "", []byte(passphrase))
-		if err != nil {
-			Fatal(
-				"unable to marshal private key",
-				"err", err,
-			)
-		}
-		pemData = pem.EncodeToMemory(pemBlock)
-	} else {
-		pemBlock, err := ssh.MarshalPrivateKey(pk, "")
-		if err != nil {
-			Fatal(
-				"unable to marshal private key",
-				"err", err,
-			)
-		}
-		pemData = pem.EncodeToMemory(pemBlock)
+	pemData, err := marshalPrivateKey(pk, passphrase)
+	if err != nil {
+		Fatal(
+			"unable to marshal private key",
+			"err", err,
+		)
 	}
 
 	err = os.WriteFile(filepath.Join(viper.GetString("private-keys-directory"), "ssh_key"), pemData, 0600)

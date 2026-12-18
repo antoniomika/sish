@@ -137,3 +137,46 @@ Accept-Encoding: gzip
 Each proxy that the request passes through will add a new value to the right of `X-Forwarded-For`. In most cases, you can obtain the real client IP address by reading the right-most value of `X-Forwarded-For`.
 
 Do not trust the `X-Real-Ip` header or the other values in `X-Forwarded-For` since those can be spoofed. Please read the [security and privacy concerns](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-For#security_and_privacy_concerns) section for more details.
+
+# Post-quantum SSH
+
+`sish` uses the `mlkem768x25519-sha256` key exchange with any client that
+supports it, which OpenSSH does since 9.9. It also supports
+`ssh-mldsa44-ed25519` host and user keys, which need OpenSSH 10.6 or newer on the
+client.
+
+At startup `sish` creates a `ssh_key_mldsa44` host key in
+`--private-keys-directory` if there isn't a key of that type already. Your
+existing host keys stay in use. If the directory isn't writable, `sish` logs a
+warning and runs without the new key.
+
+> Careful: if several nodes share a hostname, copy the same `ssh_key_mldsa44` to
+> all of them before they start, the same as your other host keys. Otherwise
+> clients will see host key warnings.
+
+OpenSSH clients with `UpdateHostKeys` enabled learn the new host key the next
+time they connect. It's on by default for clients that use the default
+`known_hosts` file. After that, a client can prefer it in `~/.ssh/config`:
+
+```
+Host tuns.sh
+  HostKeyAlgorithms ^ssh-mldsa44-ed25519
+```
+
+Setting this before the client has learned the key makes OpenSSH report that the
+host key changed.
+
+To log in with a post-quantum key, generate one and add it to
+`--authentication-keys-directory`:
+
+```bash
+ssh-keygen -t mldsa44-ed25519
+cp ~/.ssh/id_mldsa44_ed25519.pub ~/sish/pubkeys
+```
+
+Remove your old public key once the new one works, since it can still be used to
+log in. If you use `--authentication-key-request-url`, that service needs to
+accept the new key type too.
+
+Each connection logs its `kex`, `hostKey` and `clientVersion`, so you can see
+which clients still need to upgrade.

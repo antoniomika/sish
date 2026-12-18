@@ -23,6 +23,7 @@ import (
 // and allows us to pass other state around the application.
 type SSHConnection struct {
 	SSHConn                *ssh.ServerConn
+	HostKeys               HostKeys
 	Listeners              *syncmap.Map[string, net.Listener]
 	Closed                 *sync.Once
 	Close                  chan bool

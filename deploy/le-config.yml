@@ -7,6 +7,7 @@ certificates:
   domains:
   - ssi.sh
   - '*.ssi.sh'
+  key_type: ecdsa
   name: ssi.sh
   profile: cloudflare
 profiles:
