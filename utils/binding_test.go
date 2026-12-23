@@ -591,6 +591,41 @@ func TestGetOpenHostRejectsURLBreakingNames(t *testing.T) {
 	}
 }
 
+// Credentials or a path that can't be applied refuse the binding, so it isn't exposed without them.
+func TestGetOpenHostRefusesDisabledAuthAndPath(t *testing.T) {
+	namedBindingConfig(t)
+
+	for _, forced := range []bool{false, true} {
+		for _, c := range []struct {
+			requested  string
+			auth, path bool
+			bound      bool
+		}{
+			{requested: "user:pass@app", path: true},
+			{requested: "user@app", path: true},
+			{requested: "user:pass@app/api", path: true},
+			{requested: "app/api", auth: true},
+			{requested: "user:pass@app/api", auth: true},
+			{requested: "user:pass@app", auth: true, bound: true},
+			{requested: "app/api", path: true, bound: true},
+			{requested: "app", bound: true},
+			{requested: "@app", bound: true},
+			{requested: "app/", bound: true},
+		} {
+			setViper(t, map[string]any{
+				"force-requested-subdomains": forced,
+				"bind-http-auth":             c.auth,
+				"bind-http-path":             c.path,
+			})
+
+			hostURL, _ := GetOpenHost(c.requested, NewState(), newTestSSHConnection())
+			if (hostURL != nil) != c.bound {
+				t.Errorf("%q with auth %t, path %t and forced %t was given %v", c.requested, c.auth, c.path, forced, hostURL)
+			}
+		}
+	}
+}
+
 func ownedTestSSHConnection(fingerprint string) *SSHConnection {
 	conn := newTestSSHConnection()
 	conn.SSHConn = &ssh.ServerConn{Permissions: &ssh.Permissions{Extensions: map[string]string{"pubKeyFingerprint": fingerprint}}}

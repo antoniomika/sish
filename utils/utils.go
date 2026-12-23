@@ -1377,7 +1377,18 @@ func GetOpenHost(addr string, state *State, sshConn *SSHConnection) (*url.URL, *
 
 			addr = hostParts[1]
 
-			if viper.GetBool("bind-http-auth") && len(hostParts[0]) > 0 {
+			if len(hostParts[0]) > 0 {
+				// Binding without the credentials would expose the tunnel publicly.
+				if !viper.GetBool("bind-http-auth") {
+					sshConn.SendLog(
+						slog.LevelWarn,
+						"Binding with HTTP credentials is disabled.\r\n",
+						"invalid binding",
+					)
+
+					return nil, nil
+				}
+
 				authParts := strings.Split(hostParts[0], ":")
 
 				if len(authParts) > 0 {
@@ -1393,7 +1404,18 @@ func GetOpenHost(addr string, state *State, sshConn *SSHConnection) (*url.URL, *
 		if strings.Contains(addr, "/") {
 			pathParts := strings.SplitN(addr, "/", 2)
 
-			if viper.GetBool("bind-http-path") && len(pathParts[1]) > 0 {
+			if len(pathParts[1]) > 0 {
+				// Binding without the path would expose the tunnel on the whole host.
+				if !viper.GetBool("bind-http-path") {
+					sshConn.SendLog(
+						slog.LevelWarn,
+						"Binding to a path is disabled.\r\n",
+						"invalid binding",
+					)
+
+					return nil, nil
+				}
+
 				path = fmt.Sprintf("/%s", pathParts[1])
 			}
 
