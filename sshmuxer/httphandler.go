@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"strings"
 
 	"github.com/antoniomika/sish/httpmuxer"
 	"github.com/antoniomika/sish/utils"
@@ -73,7 +72,7 @@ func registerHTTPBackend(state *utils.State, pH *utils.HTTPHolder, created bool,
 func handleHTTPListener(check *channelForwardMsg, _ string, requestMessages string, listenerHolder *utils.ListenerHolder, state *utils.State, sshConn *utils.SSHConnection, scheme string) (*utils.HTTPHolder, *url.URL, string, error) {
 	hostUrl, pH := utils.GetOpenHost(check.Addr, state, sshConn)
 
-	if hostUrl == nil || (!strings.HasPrefix(hostUrl.Host, check.Addr) && viper.GetBool("force-requested-subdomains")) {
+	if hostUrl == nil {
 		return nil, nil, "", fmt.Errorf("error assigning requested subdomain to tunnel")
 	}
 
