@@ -46,7 +46,7 @@ func ParseAddress(addresses string) (string, string, error) {
 	addressSplit := strings.Split(addressList[0], NetworkSeparator)
 
 	address := addressSplit[0]
-	if len(addressList) == 2 {
+	if len(addressSplit) == 2 {
 		address = addressSplit[1]
 	}
 	return net.SplitHostPort(address)
