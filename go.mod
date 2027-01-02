@@ -8,9 +8,9 @@ require (
 	github.com/antoniomika/syncmap v1.0.0
 	github.com/caddyserver/certmagic v0.25.6
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/gin-gonic/gin v1.12.0
+	github.com/gin-gonic/gin v1.13.0
 	github.com/gorilla/websocket v1.5.3
-	github.com/jpillora/ipfilter v1.5.19
+	github.com/jpillora/ipfilter v1.6.0
 	github.com/klauspost/compress v1.21.0
 	github.com/logrusorgru/aurora v2.0.3+incompatible
 	github.com/picosh/pdocs v0.0.0-20260415144233-acc53e8c9998
